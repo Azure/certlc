@@ -112,7 +112,7 @@
     "resources": [
         {
             "type": "Microsoft.OperationalInsights/workspaces",
-            "apiVersion": "2021-12-01-preview",
+            "apiVersion": "2026-03-01",
             "name": "[parameters('workspaceName')]",
             "location": "[variables('Location')]",
             "properties": {
@@ -160,7 +160,7 @@
 
         {
             "type": "Microsoft.OperationalInsights/workspaces/tables",
-            "apiVersion": "2022-10-01",
+            "apiVersion": "2026-03-01",
             "name": "[format('{0}/{1}', parameters('workspaceName'), variables('TableName'))]",
             "dependsOn": [
                 "[resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspaceName'))]"
@@ -219,7 +219,7 @@
 
         {
                 "type": "Microsoft.Insights/dataCollectionEndpoints",
-                "apiVersion": "2023-03-11",
+                "apiVersion": "2024-03-11",
                 "name": "[parameters('dataCollectionEndpointName')]",
                 "location": "[variables('Location')]",
                 "properties": {
@@ -236,7 +236,7 @@
                     "[resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspaceName'))]",
                     "[resourceId('Microsoft.OperationalInsights/workspaces/tables', parameters('workspaceName'), variables('TableName'))]"
                 ],
-                "apiVersion": "2023-03-11",
+                "apiVersion": "2025-05-11",
                 "name": "[parameters('dataCollectionRuleName')]",
                 "location": "[variables('Location')]",
                 "kind": "Direct",
@@ -311,7 +311,7 @@
             "name": "[parameters('workbookId')]",
             "type": "microsoft.insights/workbooks",
             "location": "[variables('Location')]",
-            "apiVersion": "2022-04-01",
+            "apiVersion": "2023-06-01",
             "dependsOn": [],
             "kind": "shared",
             "properties": {
@@ -374,7 +374,7 @@
 
         {
             "type": "Microsoft.Automation/automationAccounts/runbooks",
-            "apiVersion": "2022-08-08",
+            "apiVersion": "2024-10-23",
             "name": "[concat(parameters('AutomationAccountName'), '/CertLCDashboardDataInjestion')]",
             "location": "[variables('Location')]",
             "properties": {

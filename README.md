@@ -54,10 +54,11 @@ Additional parameters needed for the deployment can be left to their default val
 | **Subnet Range** | The address range of the subnet. | 10.0.0.0/24 |
 | **Domain Name** | The name of the Active Directory domain to be created. | demo.com |
 | **Domain Administrator User Name** | The name of the Active Directory domain administrator. | demoadmin |
-| **DC VM Size** | The size of the domain controller virtual machine. | Standard_D2s_v3 |
+| **DC VM Size** | The size of the domain controller virtual machine. | Standard_D2s_v7 |
 | **DC VM Name** | The name of the domain controller virtual machine. | dc01 |
 | **DC private IP Address** | The private IP address of the domain controller virtual machine. | 10.0.0.4 |
-| **CA VM Size** | The size of the certificate authority virtual machine. | Standard_D2s_v3 |
+| **RDP Source Address Prefix** | The source address prefix (e.g. your public IP/32) allowed to reach the domain controller via RDP (TCP 3389). Restrict it to your own IP address. | * |
+| **CA VM Size** | The size of the certificate authority virtual machine. | Standard_D2s_v7 |
 | **CA VM Name** | The name of the certificate authority virtual machine. | ca01 |
 | **CA Admin User Name** | The name of the certificate authority administrator. |caadmin |
 | **Webhook Name** | The name of the webhook. | clc-webhook |
@@ -68,7 +69,10 @@ Additional parameters needed for the deployment can be left to their default val
 | ***_Current Date Time In Ticks*** | The current date time in ticks. This parameter is used to generate unique strings to use during the deploy of role assignments.| [utcNow('yyyy-MM-dd')] |
 
 > [!NOTE]
-> The deployment process is expected to take approximately 30 minutes to complete.
+> The deployment process is expected to take approximately 60 minutes to complete.
+
+> [!NOTE]
+> The LAB domain controller runs **Windows Server 2025** and the CA virtual machine **Windows Server 2022** (both Generation 2 images, default size **Standard_D2s_v7**). The CA stays on Windows Server 2022 because the SMTP Server feature used by the demo is not available in Windows Server 2025. The domain controller has a Standard SKU public IP protected by a network security group that allows RDP only from the *RDP Source Address Prefix*. The CA virtual machine reaches the internet through a NAT gateway deployed with the virtual network (new subnets no longer have default outbound access). Deploying Key Vault or Storage Accounts in subscriptions where Azure Policy disables public network access is not supported by the LAB.
 
 ## LAB environment description
 The LAB environment is designed to represent an in-depth technical overview of an automated renewal process for certificates from non-integrated CAs, which embodies the entire workflow shown below.

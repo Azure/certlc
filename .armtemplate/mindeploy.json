@@ -94,7 +94,7 @@
         
         {
             "type": "Microsoft.KeyVault/vaults",
-            "apiVersion": "2023-02-01",
+            "apiVersion": "2026-05-15",
             "name": "[parameters('KeyvaultName')]",
             "location": "[variables('location')]",
             "dependsOn": [],
@@ -118,7 +118,7 @@
 
         {
             "type": "Microsoft.Storage/storageAccounts",
-            "apiVersion": "2023-01-01",
+            "apiVersion": "2026-12-01",
             "name": "[parameters('StorageAccountName')]",
             "location": "[variables('location')]",
             "sku": {
@@ -161,7 +161,7 @@
 
        {
             "type": "Microsoft.Storage/storageAccounts/queueServices",
-            "apiVersion": "2023-01-01",
+            "apiVersion": "2026-12-01",
             "name": "[concat(parameters('StorageAccountName'), '/default')]",
             "dependsOn": [
                 "[resourceId('Microsoft.Storage/storageAccounts', parameters('StorageAccountName'))]"
@@ -175,7 +175,7 @@
         
         {
             "type": "Microsoft.Storage/storageAccounts/queueServices/queues",
-            "apiVersion": "2023-01-01",
+            "apiVersion": "2026-12-01",
             "name": "[concat(parameters('StorageAccountName'), '/default/certlc')]",
             "dependsOn": [
                 "[resourceId('Microsoft.Storage/storageAccounts/queueServices', parameters('StorageAccountName'), 'default')]",
@@ -188,7 +188,7 @@
 
         {
             "type": "Microsoft.Automation/automationAccounts",
-            "apiVersion": "2022-08-08",
+            "apiVersion": "2024-10-23",
             "name": "[parameters('AutomationAccountName')]",
             "location": "[variables('location')]",
             "identity": {
@@ -209,14 +209,14 @@
 
         {
             "type": "Microsoft.Automation/automationAccounts/modules",
-            "apiVersion": "2022-08-08",
+            "apiVersion": "2024-10-23",
             "name": "[concat(parameters('AutomationAccountName'), '/PSPKI')]",
             "dependsOn": [
                 "[resourceId('Microsoft.Automation/automationAccounts', parameters('AutomationAccountName'))]"
             ],
             "properties": {
                 "contentLink": {
-                    "uri": "https://devopsgallerystorage.blob.core.windows.net:443/packages/pspki.4.0.0.nupkg"
+                    "uri": "https://www.powershellgallery.com/api/v2/package/PSPKI/4.4.1"
                 }
             }
         },        
@@ -224,7 +224,7 @@
         {
             "name": "[concat(parameters('AutomationAccountName'),'/',parameters('WorkerGroupName'))]",
             "type": "Microsoft.Automation/automationAccounts/hybridRunbookWorkerGroups",
-            "apiVersion": "2022-08-08",
+            "apiVersion": "2024-10-23",
             "dependsOn": [
                 "[resourceId('Microsoft.Automation/automationAccounts', parameters('AutomationAccountName'))]"
             ],
@@ -234,7 +234,7 @@
 
         {
             "type": "Microsoft.Automation/automationAccounts/runbooks",
-            "apiVersion": "2022-08-08",
+            "apiVersion": "2024-10-23",
             "name": "[concat(parameters('AutomationAccountName'), '/CertLifeCycleMgmt')]",
             "location": "[variables('location')]",
             "dependsOn": [
@@ -255,7 +255,7 @@
 
         {  
             "type": "Microsoft.Automation/automationAccounts/webhooks",  
-            "apiVersion": "2015-10-31",  
+            "apiVersion": "2024-10-23",  
             "name": "[concat(parameters('AutomationAccountName'), '/', parameters('webhookName'))]", 
             "dependsOn": [  
                 "[parameters('automationAccountName')]",
@@ -366,7 +366,7 @@
 
         {
             "type": "Microsoft.EventGrid/systemTopics",
-            "apiVersion": "2023-06-01-preview",
+            "apiVersion": "2025-02-15",
             "name": "[parameters('EventGridName')]",
             "location": "[variables('location')]",
             "dependsOn": [
@@ -380,7 +380,7 @@
 
        {
             "type": "Microsoft.EventGrid/systemTopics/eventSubscriptions",
-            "apiVersion": "2023-06-01-preview",
+            "apiVersion": "2025-02-15",
             "name": "[concat(parameters('EventGridName'), '/CertLC-webhook')]",
             "dependsOn": [
                 "[resourceId('Microsoft.EventGrid/systemTopics', parameters('EventGridName'))]",
@@ -410,7 +410,7 @@
 
         {
             "type": "Microsoft.EventGrid/systemTopics/eventSubscriptions",
-            "apiVersion": "2023-12-15-preview",
+            "apiVersion": "2025-02-15",
             "name": "[concat(parameters('EventGridName'), '/CertLC-queue')]",
             "dependsOn": [
                 "[resourceId('Microsoft.EventGrid/systemTopics', parameters('EventGridName'))]",

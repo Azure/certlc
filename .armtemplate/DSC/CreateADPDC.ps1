@@ -16,6 +16,8 @@
     [System.Management.Automation.PSCredential ]$DomainCreds = New-Object System.Management.Automation.PSCredential ("${DomainName}\$($Admincreds.UserName)", $Admincreds.Password)
     $Interface = Get-NetAdapter | Where Name -Like "Ethernet*" | Select-Object -First 1
     $InterfaceAlias = $($Interface.Name)
+    # VM sizes with a temp disk expose the data disk as Disk 2, sizes without (e.g. v7) as Disk 1
+    $DataDiskNumber = (Get-Disk | Where-Object { -not $_.IsBoot -and -not $_.IsSystem } | Sort-Object Number | Select-Object -Last 1).Number
 
     Node localhost
     {
@@ -65,13 +67,13 @@
 
         xWaitforDisk Disk2
         {
-            DiskNumber = 2
+            DiskNumber = $DataDiskNumber
             RetryIntervalSec =$RetryIntervalSec
             RetryCount = $RetryCount
         }
 
         xDisk ADDataDisk {
-            DiskNumber  = 2
+            DiskNumber  = $DataDiskNumber
             DriveLetter = "F"
             DependsOn   = "[xWaitForDisk]Disk2"
         }

@@ -53,7 +53,7 @@
 
         "DcVmSize": {
             "type": "string",
-            "defaultValue": "Standard_D2s_v3",
+            "defaultValue": "Standard_D2s_v7",
             "metadata": {
                 "description": "Size of the VM for the Domain Controller"
             }
@@ -72,10 +72,17 @@
                 "description": "Private IP address of the Domain Controller."
             }
         },
+        "RdpSourceAddressPrefix": {
+            "type": "string",
+            "defaultValue": "*",
+            "metadata": {
+                "description": "Source address prefix allowed to RDP to the Domain Controller public IP. Restrict it to your own public IP (e.g. 203.0.113.10/32) whenever possible."
+            }
+        },
 
         "CaVmSize": {
             "type": "string",
-            "defaultValue": "Standard_D2s_v3",
+            "defaultValue": "Standard_D2s_v7",
             "metadata": {
                 "description": "Size of VM"
             }
@@ -284,6 +291,7 @@
         "UniqueStringBasedOnTimeStamp": "[uniqueString(deployment().name, parameters('_CurrentDateTimeInTicks'))]",
         "DCnicName": "[concat(parameters('DCvmName'),'-nic')]",
         "DCpublicIPAddressName": "[concat(parameters('DCvmName'),'-ip')]",
+        "DCnsgName": "[concat(parameters('DCvmName'),'-nsg')]",
         "CAnicName": "[concat(parameters('CAvmName'),'-nic')]",
         "Location": "[resourceGroup().location]",
         "TableName": "[concat(parameters('TableName'),'_CL')]",
@@ -292,17 +300,43 @@
     "resources": [
         {
             "type": "Microsoft.Network/publicIPAddresses",
-            "apiVersion": "2022-01-01",
+            "apiVersion": "2023-09-01",
             "name": "[variables('DCpublicIPAddressName')]",
             "location": "[variables('location')]",
+            "sku": {
+                "name": "Standard"
+            },
             "properties": {
                 "publicIPAllocationMethod": "Static"
                 }
         },
+        {
+            "type": "Microsoft.Network/networkSecurityGroups",
+            "apiVersion": "2023-09-01",
+            "name": "[variables('DCnsgName')]",
+            "location": "[variables('location')]",
+            "properties": {
+                "securityRules": [
+                    {
+                        "name": "Allow-RDP",
+                        "properties": {
+                            "priority": 1000,
+                            "direction": "Inbound",
+                            "access": "Allow",
+                            "protocol": "Tcp",
+                            "sourceAddressPrefix": "[parameters('RdpSourceAddressPrefix')]",
+                            "sourcePortRange": "*",
+                            "destinationAddressPrefix": "*",
+                            "destinationPortRange": "3389"
+                        }
+                    }
+                ]
+            }
+        },
 
         {
             "type": "Microsoft.Resources/deployments",
-            "apiVersion": "2021-04-01",
+            "apiVersion": "2026-06-01",
             "name": "VNet",
             "properties": {
                 "mode": "Incremental",
@@ -331,13 +365,18 @@
         },
         {
             "type": "Microsoft.Network/networkInterfaces",
-            "apiVersion": "2022-01-01",
+            "apiVersion": "2026-07-01",
             "name": "[variables('DCnicName')]",
             "location": "[variables('location')]",
             "dependsOn": [
-                "VNet"
+                "VNet",
+                "[resourceId('Microsoft.Network/publicIPAddresses', variables('DCpublicIPAddressName'))]",
+                "[resourceId('Microsoft.Network/networkSecurityGroups', variables('DCnsgName'))]"
             ],
             "properties": {
+                "networkSecurityGroup": {
+                    "id": "[resourceId('Microsoft.Network/networkSecurityGroups', variables('DCnsgName'))]"
+                },
                 "ipConfigurations": [
                     {
                         "name": "ipconfig1",
@@ -361,7 +400,7 @@
                 
         {
             "type": "Microsoft.Compute/virtualMachines",
-            "apiVersion": "2023-03-01",
+            "apiVersion": "2026-04-01",
             "name": "[parameters('DCvmName')]",
             "location": "[variables('location')]",
             "identity": {
@@ -383,7 +422,7 @@
                     "imageReference": {
                         "publisher": "MicrosoftWindowsServer",
                         "offer": "WindowsServer",
-                        "sku": "2022-Datacenter",
+                        "sku": "2025-datacenter-g2",
                         "version": "latest"  
                     },
                     "osDisk": {
@@ -418,7 +457,7 @@
             "resources": [
                 {
                     "type": "extensions",
-                    "apiVersion": "2022-03-01",
+                    "apiVersion": "2026-04-01",
                     "name": "CreateADForest",
                     "location": "[variables('location')]",
                     "dependsOn": [
@@ -451,7 +490,7 @@
         },
         {
             "type": "Microsoft.Resources/deployments",
-            "apiVersion": "2021-04-01",
+            "apiVersion": "2026-06-01",
             "name": "UpdateVNetDNS",
             "dependsOn": [
                 "CreateADForest"
@@ -488,7 +527,7 @@
         },
         {
             "type": "Microsoft.Network/networkInterfaces",
-            "apiVersion": "2021-02-01",
+            "apiVersion": "2026-07-01",
             "name": "[variables('CAnicName')]",
             "location": "[variables('location')]",
             "dependsOn": [
@@ -511,7 +550,7 @@
         },
         {
             "type": "Microsoft.Compute/virtualMachines",
-            "apiVersion": "2023-03-01",
+            "apiVersion": "2026-04-01",
             "name": "[parameters('CAvmName')]",
             "location": "[variables('location')]",
             "identity": {
@@ -530,7 +569,7 @@
                 "imageReference": {
                     "publisher": "MicrosoftWindowsServer",
                     "offer": "WindowsServer",
-                    "sku": "2022-Datacenter",
+                    "sku": "2022-datacenter-g2",
                     "version": "latest"  
                 },
                 "osDisk": {
@@ -565,7 +604,7 @@
         },
         {
             "type": "Microsoft.Compute/virtualMachines/extensions",
-            "apiVersion": "2021-03-01",
+            "apiVersion": "2026-04-01",
             "name": "[format('{0}/{1}', parameters('CAvmName'), 'joindomain')]",
             "location": "[variables('location')]",
             "properties": {
@@ -590,7 +629,7 @@
         },
         {
             "type": "Microsoft.Compute/virtualMachines/extensions",
-            "apiVersion": "2022-03-01",
+            "apiVersion": "2026-04-01",
             "name": "[concat(parameters('CAvmName'), '/ExecuteScript')]",
             "location": "[resourceGroup().location]",
             "dependsOn": [
@@ -631,7 +670,7 @@
 
         {
             "type": "Microsoft.KeyVault/vaults",
-            "apiVersion": "2023-02-01",
+            "apiVersion": "2026-05-15",
             "name": "[parameters('KeyvaultName')]",
             "location": "[variables('location')]",
             "dependsOn": [
@@ -657,7 +696,7 @@
 
         {
             "type": "Microsoft.Automation/automationAccounts",
-            "apiVersion": "2022-08-08",
+            "apiVersion": "2024-10-23",
             "name": "[parameters('AutomationAccountName')]",
             "location": "[variables('location')]",
             "identity": {
@@ -678,14 +717,14 @@
 
         {
             "type": "Microsoft.Automation/automationAccounts/modules",
-            "apiVersion": "2022-08-08",
+            "apiVersion": "2024-10-23",
             "name": "[concat(parameters('AutomationAccountName'), '/PSPKI')]",
             "dependsOn": [
                 "[resourceId('Microsoft.Automation/automationAccounts', parameters('AutomationAccountName'))]"
             ],
             "properties": {
                 "contentLink": {
-                    "uri": "https://devopsgallerystorage.blob.core.windows.net:443/packages/pspki.4.0.0.nupkg"
+                    "uri": "https://www.powershellgallery.com/api/v2/package/PSPKI/4.4.1"
                 }
             }
         },        
@@ -693,7 +732,7 @@
         {
             "name": "[concat(parameters('AutomationAccountName'),'/',parameters('WorkerGroupName'))]",
             "type": "Microsoft.Automation/automationAccounts/hybridRunbookWorkerGroups",
-            "apiVersion": "2022-08-08",
+            "apiVersion": "2024-10-23",
             "dependsOn": [
                 "[resourceId('Microsoft.Automation/automationAccounts', parameters('AutomationAccountName'))]"
             ],
@@ -704,7 +743,7 @@
         {
             "name": "[concat(parameters('AutomationAccountName'), '/',parameters('WorkerGroupName'),'/',guid('demohw', variables('UniqueStringBasedOnTimeStamp')))]",
             "type": "Microsoft.Automation/automationAccounts/hybridRunbookWorkerGroups/hybridRunbookWorkers",
-            "apiVersion": "2022-08-08",
+            "apiVersion": "2024-10-23",
             "dependsOn": [
                 "[resourceId('Microsoft.Automation/automationAccounts/hybridRunbookWorkerGroups', parameters('AutomationAccountName'),parameters('WorkerGroupName'))]",
                 "[resourceId('Microsoft.Compute/virtualMachines', parameters('CAvmName'))]"
@@ -716,7 +755,7 @@
 
         {
             "type": "Microsoft.Automation/automationAccounts/runbooks",
-            "apiVersion": "2022-08-08",
+            "apiVersion": "2024-10-23",
             "name": "[concat(parameters('AutomationAccountName'), '/CertLifeCycleMgmt')]",
             "location": "[variables('location')]",
             "dependsOn": [
@@ -738,7 +777,7 @@
 
         {  
             "type": "Microsoft.Automation/automationAccounts/webhooks",  
-            "apiVersion": "2015-10-31",  
+            "apiVersion": "2024-10-23",  
             "name": "[concat(parameters('AutomationAccountName'), '/', parameters('webhookName'))]", 
             "dependsOn": [  
                 "[parameters('automationAccountName')]",
@@ -851,7 +890,7 @@
         {
             "type": "Microsoft.Compute/virtualMachines/extensions",
             "name": "[concat(parameters('CAvmName'),'/HybridWorkerExtension')]",
-            "apiVersion": "2022-03-01",
+            "apiVersion": "2026-04-01",
             "location": "[variables('location')]",
             "dependsOn": [
                 "[resourceId('Microsoft.Automation/automationAccounts', parameters('AutomationAccountName'))]",
@@ -862,7 +901,7 @@
             "properties": {
                 "publisher": "Microsoft.Azure.Automation.HybridWorker",
                 "type": "HybridWorkerForWindows",
-                "typeHandlerVersion": "1.1",
+                "typeHandlerVersion": "1.3",
                 "autoUpgradeMinorVersion": true,
                 "enableAutomaticUpgrade": true,
                 "settings": {
@@ -875,30 +914,47 @@
 
 
         {
-            "type": "Microsoft.Compute/virtualMachines/extensions",
-            "name":  "[concat(parameters('DCvmName'),'/KeyVaultForWindows')]",
-            "apiVersion": "2022-08-01",
+            "type": "Microsoft.Compute/virtualMachines/runCommands",
+            "name": "[concat(parameters('DCvmName'),'/WaitForRootCaTrust')]",
+            "apiVersion": "2026-04-01",
             "location": "[variables('location')]",
             "dependsOn": [
                 "[resourceId('Microsoft.Compute/virtualMachines', parameters('DCvmName'))]",
-                "[resourceId('Microsoft.Compute/virtualMachines/extensions', parameters('CAvmName'), 'HybridWorkerExtension')]"
+                "[resourceId('Microsoft.Compute/virtualMachines/extensions', parameters('CAvmName'), 'ExecuteScript')]"
+            ],
+            "properties": {
+                "source": {
+                    "script": "for ($i = 0; $i -lt 40; $i++) { gpupdate /force | Out-Null; certutil -pulse | Out-Null; if (Get-ChildItem Cert:\\LocalMachine\\Root | Where-Object { $_.Subject -like 'CN=DEMOCA*' }) { exit 0 }; Start-Sleep -Seconds 30 }; exit 1"
+                },
+                "timeoutInSeconds": 1800,
+                "treatFailureAsDeploymentFailure": false
+            }
+        },
+
+        {
+            "type": "Microsoft.Compute/virtualMachines/extensions",
+            "name":  "[concat(parameters('DCvmName'),'/KeyVaultForWindows')]",
+            "apiVersion": "2026-04-01",
+            "location": "[variables('location')]",
+            "dependsOn": [
+                "[resourceId('Microsoft.Compute/virtualMachines', parameters('DCvmName'))]",
+                "[resourceId('Microsoft.Compute/virtualMachines/extensions', parameters('CAvmName'), 'HybridWorkerExtension')]",
+                "[resourceId('Microsoft.Compute/virtualMachines/runCommands', parameters('DCvmName'), 'WaitForRootCaTrust')]"
             ],
             "properties": {
                 "publisher": "Microsoft.Azure.KeyVault",
                 "type": "KeyVaultForWindows",
-                "typeHandlerVersion": "3.0",
+                "typeHandlerVersion": "4.0",
                 "autoUpgradeMinorVersion": true,
                 "settings": {
                     "secretsManagementSettings": {
                         "pollingIntervalInS": "60",
-                        "linkOnRenewal": false,
                         "observedCertificates": 
                         [
                             {
                                 "url":"[concat('https://',parameters('KeyvaultName'),'.vault.azure.net:443/secrets/democert')]",
                                 "certificateStoreName": "MY",
                                 "certificateStoreLocation": "LocalMachine",
-                                "keyExportable": true,
                                 "accounts": [
                                     "Network Service",
                                     "Local Service"
@@ -912,7 +968,7 @@
 
         {
             "type": "Microsoft.Storage/storageAccounts",
-            "apiVersion": "2023-01-01",
+            "apiVersion": "2026-12-01",
             "name": "[parameters('StorageAccountName')]",
             "location": "[variables('location')]",
             "sku": {
@@ -954,7 +1010,7 @@
         },
         {
             "type": "Microsoft.Storage/storageAccounts/queueServices",
-            "apiVersion": "2023-01-01",
+            "apiVersion": "2026-12-01",
             "name": "[concat(parameters('StorageAccountName'), '/default')]",
             "dependsOn": [
                 "[resourceId('Microsoft.Storage/storageAccounts', parameters('StorageAccountName'))]"
@@ -968,7 +1024,7 @@
         
         {
             "type": "Microsoft.Storage/storageAccounts/queueServices/queues",
-            "apiVersion": "2023-01-01",
+            "apiVersion": "2026-12-01",
             "name": "[concat(parameters('StorageAccountName'), '/default/certlc')]",
             "dependsOn": [
                 "[resourceId('Microsoft.Storage/storageAccounts/queueServices', parameters('StorageAccountName'), 'default')]",
@@ -981,7 +1037,7 @@
 
         {
             "type": "Microsoft.EventGrid/systemTopics",
-            "apiVersion": "2023-06-01-preview",
+            "apiVersion": "2025-02-15",
             "name": "[parameters('EventGridName')]",
             "location": "[variables('location')]",
             "dependsOn": [
@@ -995,7 +1051,7 @@
 
         {
             "type": "Microsoft.EventGrid/systemTopics/eventSubscriptions",
-            "apiVersion": "2023-06-01-preview",
+            "apiVersion": "2025-02-15",
             "name": "[concat(parameters('EventGridName'), '/CertLC-webhook')]",
             "dependsOn": [
                 "[resourceId('Microsoft.EventGrid/systemTopics', parameters('EventGridName'))]",
@@ -1025,7 +1081,7 @@
 
         {
             "type": "Microsoft.EventGrid/systemTopics/eventSubscriptions",
-            "apiVersion": "2023-12-15-preview",
+            "apiVersion": "2025-02-15",
             "name": "[concat(parameters('EventGridName'), '/CertLC-queue')]",
             "dependsOn": [
                 "[resourceId('Microsoft.EventGrid/systemTopics', parameters('EventGridName'))]",
@@ -1057,7 +1113,7 @@
 
         {
             "type": "Microsoft.OperationalInsights/workspaces",
-            "apiVersion": "2021-12-01-preview",
+            "apiVersion": "2026-03-01",
             "name": "[parameters('workspaceName')]",
             "location": "[variables('Location')]",
             "properties": {
@@ -1105,7 +1161,7 @@
 
         {
             "type": "Microsoft.OperationalInsights/workspaces/tables",
-            "apiVersion": "2022-10-01",
+            "apiVersion": "2026-03-01",
             "name": "[format('{0}/{1}', parameters('workspaceName'), variables('TableName'))]",
             "dependsOn": [
                 "[resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspaceName'))]",
@@ -1165,7 +1221,7 @@
 
         {
                 "type": "Microsoft.Insights/dataCollectionEndpoints",
-                "apiVersion": "2023-03-11",
+                "apiVersion": "2024-03-11",
                 "name": "[parameters('dataCollectionEndpointName')]",
                 "location": "[variables('Location')]",
                 "properties": {
@@ -1182,7 +1238,7 @@
                     "[resourceId('Microsoft.OperationalInsights/workspaces', parameters('workspaceName'))]",
                     "[resourceId('Microsoft.OperationalInsights/workspaces/tables', parameters('workspaceName'), variables('TableName'))]"
                 ],
-                "apiVersion": "2023-03-11",
+                "apiVersion": "2025-05-11",
                 "name": "[parameters('dataCollectionRuleName')]",
                 "location": "[variables('location')]",
                 "kind": "Direct",
@@ -1257,7 +1313,7 @@
             "type": "microsoft.insights/workbooks",
             "name": "[parameters('workbookId')]",
             "location": "[variables('Location')]",
-            "apiVersion": "2022-04-01",
+            "apiVersion": "2023-06-01",
             "dependsOn": [
             ],
             "kind": "shared",
@@ -1329,7 +1385,7 @@
 
         {
             "type": "Microsoft.Automation/automationAccounts/runbooks",
-            "apiVersion": "2022-08-08",
+            "apiVersion": "2024-10-23",
             "name": "[concat(parameters('AutomationAccountName'), '/CertLCDashboardDataInjestion')]",
             "dependsOn": [
                 "[resourceId('Microsoft.Automation/automationAccounts', parameters('AutomationAccountName'))]"
