@@ -128,16 +128,30 @@ configuration ExecuteScript
             TestScript      = { return $false }
             SetScript       = {
 
-                # create a local folder named c:\temp\script and copy the "https://raw.githubusercontent.com/Azure/certlc/main/.scripts/InstallEntRootCA.ps1" file into it
-                $ScriptFolder="c:\temp\script"
-                New-Item -Path $ScriptFolder -ItemType Directory -Force |Out-Null
-                $ScriptName="InstallEntRootCA.ps1"
-                $ScriptPath="$ScriptFolder\$ScriptName"
-                $ScriptURL="https://raw.githubusercontent.com/Azure/certlc/main/.scripts/InstallEntRootCA.ps1"
-                Invoke-WebRequest -uri $ScriptURL -OutFile $ScriptPath
+                $ScriptFolder = "c:\temp\script"
+                New-Item -Path $ScriptFolder -ItemType Directory -Force | Out-Null
+                $ScriptPath = Join-Path $ScriptFolder "InstallEntRootCA.ps1"
+                $MailViewerPath = Join-Path $ScriptFolder "MailViewer.ps1"
+                $ScriptURL = "https://raw.githubusercontent.com/Azure/certlc/main/.scripts/InstallEntRootCA.ps1"
+                $MailViewerURL = "https://raw.githubusercontent.com/Azure/certlc/main/DemoTools/MailViewer.ps1"
 
-                #Copy the utility to view the .eml file
-                Invoke-WebRequest -uri "https://raw.githubusercontent.com/Azure/certlc/main/DemoTools/MailViewer.ps1" -OutFile "$ScriptFolder\Mailviewer.ps1"
+                Invoke-WebRequest -Uri $ScriptURL -OutFile $ScriptPath -UseBasicParsing -ErrorAction Stop
+                Invoke-WebRequest -Uri $MailViewerURL -OutFile $MailViewerPath -UseBasicParsing -ErrorAction Stop
+
+                # Update these pins in the same change as their source scripts.
+                $ExpectedHashes = @{
+                    "InstallEntRootCA.ps1" = "4270a001e81f5fcc7b27871e7e9e2da67ac1545d67fe171404060bc899cbd9f2"
+                    "MailViewer.ps1" = "17304fcdbb95cc7aba42b616b1aa14c9ac5cc0ffb0de058c5f7b36b204d65e0d"
+                }
+                foreach ($download in @(
+                    @{ Path = $ScriptPath; Name = "InstallEntRootCA.ps1" },
+                    @{ Path = $MailViewerPath; Name = "MailViewer.ps1" }
+                )) {
+                    $actualHash = (Get-FileHash -LiteralPath $download.Path -Algorithm SHA256 -ErrorAction Stop).Hash.ToLowerInvariant()
+                    if ($actualHash -ne $ExpectedHashes[$download.Name]) {
+                        throw "SHA-256 verification failed for downloaded $($download.Name)."
+                    }
+                }
 
                 #add link to default desktop
                 $desktopPath = 'C:\Users\Public\Desktop'
@@ -146,13 +160,22 @@ configuration ExecuteScript
                 $WshShell = New-Object -comObject WScript.Shell
                 $Shortcut = $WshShell.CreateShortcut($shortcutPath)
                 $Shortcut.TargetPath = "powershell.exe"
-                $Shortcut.Arguments = " -WindowStyle Hidden -ExecutionPolicy Bypass -File $ScriptFolder\Mailviewer.ps1"
+                $Shortcut.Arguments = " -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$MailViewerPath`""
                 $iconPath = "$env:SystemRoot\explorer.exe,13"  # 13 is the index of the mail icon
                 $Shortcut.IconLocation = $iconPath
                 $Shortcut.Save()
 
-                # then run the following command to execute the script
-                Invoke-Expression "$ScriptPath -DCvmName $($using:DCvmName) -CAvmName $($using:CAvmName) -CAName $($using:CAName) -CDPURL $($using:CDPURL) -WebenrollURL $($using:WebenrollURL) -demoCertDNSName $($using:demoCertDNSName) -keyVaultName $($using:keyVaultName) -Recipient $($using:Recipient)"
+                $installerParameters = @{
+                    DCvmName = $using:DCvmName
+                    CAvmName = $using:CAvmName
+                    CAName = $using:CAName
+                    CDPURL = $using:CDPURL
+                    WebenrollURL = $using:WebenrollURL
+                    demoCertDNSName = $using:demoCertDNSName
+                    keyVaultName = $using:keyVaultName
+                    Recipient = $using:Recipient
+                }
+                & $ScriptPath @installerParameters
 
             }            
         }

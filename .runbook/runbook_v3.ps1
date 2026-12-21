@@ -1,25 +1,35 @@
-param
-(
-    [Parameter(Mandatory=$false)]
-    [object] $WebhookData
-)
-
 # START FUNCTIONS SECTION #
 function certlcworkflow {
     param (
-        $WebhookData,
-        $queuedMessage
+        $QueueMessageBody,
+        $QueuedMessage
     )
 
     $continue = $true
   
-    if ($WebhookData) { # Check that Webhookdata is not null
+    if ([string]::IsNullOrWhiteSpace([string]$QueueMessageBody)) {
+        throw "Queue message body is empty."
+    }
 
-        $body = (ConvertFrom-Json -InputObject $WebhookData[0])
-        
-        # VARIABLE FROM WEBHOOK QUERY
+    $events = @(ConvertFrom-Json -InputObject $QueueMessageBody -ErrorAction Stop)
+    if ($events.Count -ne 1) {
+        throw "Queue message must contain exactly one Event Grid event."
+    }
+    $body = $events[0]
+    if ($null -eq $body -or
+        $body.eventType -ne "Microsoft.KeyVault.CertificateNearExpiry" -or
+        $null -eq $body.data -or
+        $body.data.VaultName -isnot [string] -or
+        $body.data.ObjectName -isnot [string]) {
+        throw "Queue message does not contain a valid Key Vault certificate-expiry event."
+    } else {
+        # Read the Key Vault certificate-expiry event from the authenticated queue.
         $VaultName = $body.data.VaultName
         $ObjectName = $body.data.ObjectName
+        if ($VaultName -notmatch '^[A-Za-z0-9-]{3,24}$' -or
+            $ObjectName -notmatch '^[A-Za-z0-9-]{1,127}$') {
+            throw "Queue message contains an invalid Key Vault or certificate name."
+        }
 
         write-output "VaultName =  $VaultName"
         write-output "ObjectName =  $ObjectName"
@@ -203,7 +213,8 @@ function certlcworkflow {
                     </table>
 "@
 
-                    $EmailBody= $EmailBody.Replace("CertName",$ObjectName)
+                    $safeObjectName = [System.Net.WebUtility]::HtmlEncode([string]$ObjectName)
+                    $EmailBody= $EmailBody.Replace("CertName",$safeObjectName)
                     $EmailBody= $EmailBody.Replace("Maildate",$Maildate)
                     $EmailBody= $EmailBody.Replace("NewExpTime",$($newCert.certificate.NotAfter).ToString("dd/MM/yyyy HH:mm:ss"))
                     
@@ -220,16 +231,16 @@ function certlcworkflow {
             # Remove message from queue    
             write-output "Remove the message from the queue"
             try {
-                $queue.CloudQueue.DeleteMessage($queuedMessage.Result.Id,$queuedMessage.Result.popReceipt)    
-            }catch {
-                write-output ("Error deleting the message (" + $queuedMessage.Result.Id + ") from the queue")
-                Write-Error ("Error deleting the message (" + $queuedMessage.Result.Id + ") from the queue")
+                $queue.CloudQueue.DeleteMessage($QueuedMessage.Result.Id,$QueuedMessage.Result.popReceipt)
+            } catch {
+                write-output ("Error deleting the message (" + $QueuedMessage.Result.Id + ") from the queue")
+                Write-Error ("Error deleting the message (" + $QueuedMessage.Result.Id + ") from the queue")
                 throw "Error importing certificate to Key Vault"
             }
 
         }
-    }
 
+    }
 }
             
 
@@ -296,12 +307,11 @@ if ($HybridWorker ) {
 
         for ($i = 1; $i -le $queue.ApproximateMessageCount; $i++ ) {
             $queuedMessage = $queue.CloudQueue.GetMessageAsync($invisibleTimeout,$null,$null)
-            write-output $queuedMessage 
-            $WebhookData = $queuedMessage.Result.AsString
+            $QueueMessageBody = $queuedMessage.Result.AsString
 
-            write-output ("WebhookData " + $WebhookData)
+            write-output ("Processing queue message " + $queuedMessage.Result.Id)
 
-            certlcworkflow -WebhookData $WebhookData, -queuedMessage $queuedMessage
+            certlcworkflow -QueueMessageBody $QueueMessageBody -QueuedMessage $queuedMessage
         }
     }
 

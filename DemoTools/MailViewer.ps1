@@ -50,30 +50,26 @@ function ConvertFrom-EmlToHtml {
             $html += "<html>`r`n"
             $html += "<head>`r`n"
             $html += "<meta charset=`"utf-8`">`r`n"
-            $html += "<title>" + $cdoMessage.Subject + "</title>`r`n"
+            $html += "<title>" + [System.Net.WebUtility]::HtmlEncode([string]$cdoMessage.Subject) + "</title>`r`n"
             $html += "</head>`r`n"
             $html += "<body style=`"font-family: sans-serif; font-size: 11pt`">`r`n"
             $html += "<div style=`"margin-bottom: 1em;`">`r`n"
-            $html += "<strong>From: </strong>" + $cdoMessage.From + "<br>`r`n"
+            $html += "<strong>From: </strong>" + [System.Net.WebUtility]::HtmlEncode([string]$cdoMessage.From) + "<br>`r`n"
             $html += "<strong>Sent: </strong>" + $($cdoMessage.SentOn).ToString("dd/MM/yyyy HH:mm:ss") + "<br>`r`n"
-            $html += "<strong>To: </strong>" + $cdoMessage.To + "<br>`r`n"
+            $html += "<strong>To: </strong>" + [System.Net.WebUtility]::HtmlEncode([string]$cdoMessage.To) + "<br>`r`n"
             if ($cdoMessage.CC -ne "") {
-                $html += "<strong>Cc: </strong>" + $cdoMessage.CC + "<br>`r`n"
+                $html += "<strong>Cc: </strong>" + [System.Net.WebUtility]::HtmlEncode([string]$cdoMessage.CC) + "<br>`r`n"
             }
             if ($cdoMessage.BCC -ne "") {
-                $html += "<strong>Bcc: </strong>" + $cdoMessage.BCC + "<br>`r`n"
+                $html += "<strong>Bcc: </strong>" + [System.Net.WebUtility]::HtmlEncode([string]$cdoMessage.BCC) + "<br>`r`n"
             }
-            $html += "<strong>Subject: </strong>" + $cdoMessage.Subject + "<br>`r`n"
+            $html += "<strong>Subject: </strong>" + [System.Net.WebUtility]::HtmlEncode([string]$cdoMessage.Subject) + "<br>`r`n"
             $html += "</div>`r`n"
-            if ($cdoMessage.HTMLBody -ne "") {
-                $html += "<div>`r`n"
-                $html += $cdoMessage.HTMLBody + "`r`n"
-                $html += "</div>`r`n"
-            } else {
-                $html += "<div><pre>"
-                $html += $cdoMessage.TextBody
-                $html += "</pre></div>`r`n"
+            $bodyText = $cdoMessage.TextBody
+            if ([string]::IsNullOrWhiteSpace([string]$bodyText)) {
+                $bodyText = $cdoMessage.HTMLBody
             }
+            $html += "<div><pre>" + [System.Net.WebUtility]::HtmlEncode([string]$bodyText) + "</pre></div>`r`n"
             $html += "</body>`r`n"
             $html += "</html>`r`n"
 

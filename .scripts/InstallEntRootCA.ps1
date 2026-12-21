@@ -144,7 +144,9 @@ certutil -CRL
 Invoke-Command -ComputerName $DCvmName -ScriptBlock {
     $DN = (Get-ADDomain).DistinguishedName
     $WebTemplate = "CN=WebServer,CN=Certificate Templates,CN=Public Key Services,CN=Services,CN=Configuration,$DN"
-    DSACLS $WebTemplate /G "Authenticated Users:CA;Enroll"
+    DSACLS $WebTemplate /R "Authenticated Users"
+    DSACLS $WebTemplate /G "Authenticated Users:GR"
+    DSACLS $WebTemplate /G "Enterprise Admins:CA;Enroll"
  
 }
  
