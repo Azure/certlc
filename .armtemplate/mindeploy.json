@@ -29,13 +29,6 @@
             },
             "type": "String"
         },
-        "webhookName": {
-            "metadata": {
-                "description": "Name of the Webhook resource"
-            },
-            "type": "String",
-            "defaultValue": "clc-webhook"
-        },
         "WorkerGroupName": {
             "metadata": {
                 "description": "Name of the Hybrid Runbook Worker Group"
@@ -60,14 +53,6 @@
             "type": "String"
         },
 
-
-        "WebhookExpiryTime": {
-            "type": "string",
-            "defaultValue": "[dateTimeAdd(utcNow('u'), 'P1Y')]",
-            "metadata": {
-                "description": "The expiry time for the webhook. Default is 365 days from now. (Example of the format in UTC timezone: 2025-01-22T08:18:24Z)"
-            }
-        },
 
         "ScheduleStartTime": {
             "type": "string",
@@ -196,7 +181,7 @@
             },
             "properties": {
                 "publicNetworkAccess": true,
-                "disableLocalAuth": false,
+                "disableLocalAuth": true,
                 "sku": {
                     "name": "Basic"
                 },
@@ -252,24 +237,6 @@
                 }
             }
         },     
-
-        {  
-            "type": "Microsoft.Automation/automationAccounts/webhooks",  
-            "apiVersion": "2024-10-23",  
-            "name": "[concat(parameters('AutomationAccountName'), '/', parameters('webhookName'))]", 
-            "dependsOn": [  
-                "[parameters('automationAccountName')]",
-                "[resourceId('Microsoft.Automation/automationAccounts/runbooks', parameters('AutomationAccountName'), 'CertLifeCycleMgmt')]"
-            ],  
-            "properties": {  
-                "isEnabled": true,  
-                "expiryTime": "[parameters('WebhookExpiryTime')]",  
-                "runbook": {  
-                    "name": "CertLifeCycleMgmt"  
-                },
-                "runOn": "[parameters('WorkerGroupName')]"
-            }  
-        } ,  
 
         {
             "type": "Microsoft.Automation/automationAccounts/variables",
@@ -378,36 +345,6 @@
             }
         },
 
-       {
-            "type": "Microsoft.EventGrid/systemTopics/eventSubscriptions",
-            "apiVersion": "2025-02-15",
-            "name": "[concat(parameters('EventGridName'), '/CertLC-webhook')]",
-            "dependsOn": [
-                "[resourceId('Microsoft.EventGrid/systemTopics', parameters('EventGridName'))]",
-                "[resourceId('Microsoft.Automation/automationAccounts/webhooks', parameters('AutomationAccountName'), parameters('webhookName'))]"
-            ],
-            "properties": {
-                "destination": {
-                    "properties": {
-                        "maxEventsPerBatch": 1,
-                        "preferredBatchSizeInKilobytes": 64,
-                        "endpointUrl": "[reference(parameters('webhookName')).uri]"
-                    },
-                    "endpointType": "WebHook"
-                },
-                "filter": {
-                    "includedEventTypes": [
-                        "Microsoft.KeyVault.CertificateNearExpiry"
-                    ]
-                },
-                "eventDeliverySchema": "EventGridSchema",
-                "retryPolicy": {
-                    "maxDeliveryAttempts": 30,
-                    "eventTimeToLiveInMinutes": 1440
-                }
-            }
-        },
-
         {
             "type": "Microsoft.EventGrid/systemTopics/eventSubscriptions",
             "apiVersion": "2025-02-15",
@@ -505,11 +442,5 @@
             }
         }
 
-    ],
-    "outputs": {
-        "webhookuri": {
-            "type": "string",
-            "value": "[reference(resourceId('Microsoft.Automation/automationAccounts/webhooks', parameters('AutomationAccountName'), parameters('webhookName'))).uri]"
-        }
-    }
+    ]
 }
